@@ -114,32 +114,10 @@ async fn index(Path(name): Path<String>) -> (StatusCode, Html<String>) {
             );
         }
     };
-    let index: Vec<_> = repo
-        .index()
-        .expect("Couldn't get the repo index")
-        .iter()
-        .collect();
-    dbg!(index.len());
-    let html_list: Vec<String> = index
-        .into_iter()
-        .map(|item| String::from_utf8(item.path).unwrap())
-        .collect();
-    dbg!(&html_list);
+    let repo = Repo::open(name).unwrap();
+    let tree = Tree::new(repo);
 
-    let x = Tree {
-        base: RepoBase {
-            repo: name.clone(), 
-            rev: "Index".to_owned(),
-            active: "tree",
-            // TODO!
-            description: "Description to be defined later.".to_owned(),
-        },
-        path_parts: vec![],
-        parent_path: None,
-        entries: vec![],
-    };
-    dbg!(&name);
-    (StatusCode::OK, Html(x.render().unwrap()))
+    (StatusCode::OK, Html(tree.render().unwrap()))
 }
 
 async fn blob(Path((id, blob)): Path<(String, String)>) -> impl IntoResponse {
@@ -147,10 +125,9 @@ async fn blob(Path((id, blob)): Path<(String, String)>) -> impl IntoResponse {
     let tree = repo.tree().unwrap();
     let object = tree.get_name(&blob).unwrap();
     let id = object.id();
-    let blob = repo.repo.find_blob(id).unwrap();
+    let blob = repo.repo().unwrap().find_blob(id).unwrap();
     dbg!(blob.content());
     let content = String::from_utf8(blob.content().to_vec());
-    dbg!(repo.tree_iter());
     content.unwrap()
 }
 

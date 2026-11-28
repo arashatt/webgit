@@ -1,5 +1,5 @@
 use askama::Template;
-use crate::git:repository::Repository;
+use crate::git::repository::Repository;
 
 
 struct PathPart {
@@ -7,6 +7,10 @@ struct PathPart {
     path: String,
 }
 
+struct BranchOpt{
+    name: String,
+    selected: bool,
+}
 macro_rules! with_ctx {
     ($($page:ident),+ $(,)?) => {$(
         impl std::ops::Deref for $page {
@@ -37,7 +41,6 @@ pub struct RepoBase {
     pub repo: String,
     pub head: String,
     pub branches: Vec<BranchOpt>,
-    pub active: &'static str,
     pub description: String,
     owner: String,
     has_stats: bool,
@@ -47,10 +50,18 @@ pub struct RepoBase {
 }
 
 impl RepoBase {
-    pub fn new(repo: Repository) -> Self{
-        let tree = 
+    pub fn new(repo: &Repository) -> Self{
+        // let tree = repo.tree().unwrap();
         Self{
-            repo: repo.name(),  
+            repo: repo.name().clone(),  
+            head: "head TODO".to_owned(),
+            branches: vec![],
+            description: "TODO".to_owned(),
+            owner: "owner TODO".to_owned(),
+            has_stats: false,
+            has_about: false,
+            search_type: "".to_owned(),
+            search_text: "".to_owned(),
         }
     }   
 }
@@ -60,33 +71,37 @@ struct TreeEntry {
     name: String,
     path: String,
     mode: String,
-    size: i32, 
+    size: usize, 
     is_dir: bool ,
-    is_submodul: bool,
+    is_submodule: bool,
 }
-impl From<TreeEntry> for git2::TreeEntry {
-    fn from(tree_entry: git2::TreeEntry) -> Self{
+
+impl From<git2::TreeEntry<'_>> for TreeEntry {
+    fn from(tree_entry: git2::TreeEntry<'_>) -> Self{
      let num2str = |a: i32| match a {
-        100644 => "-rw-r--r--".to_owned(),
-        100755 => "Executable file".to_owned(),
-        120000 => "lrwxrwxrwx".to_owned(),
-        _ => "Not Defined".to_owned(),
+        0o100644 => "-rw-r--r--".to_owned(),
+        0o100755 => "Executable file".to_owned(),
+        0o120000 => "lrwxrwxrwx".to_owned(),
+        0o040000 => "d---------".to_owned(),
+        _ => a.to_string(),
     };
 
      Self {
-         name: format!("This is just a debugging hack and you shouldn't see this in the production, {}, {} {}",
-                   tree_entry.name(),
-                   tree_entry.filemode(),
-                   tree_entry.filemode_raw()
-                   ),
+         name: tree_entry.name().unwrap().to_owned(),
          path: "TODO placeholder".to_owned(),
          mode: num2str(tree_entry.filemode()),
          size: 0,// TODO!
-         is_dir: tree_entry.kind() == git2::ObjectType::Tree? true, false,
-         is_submodule: tree_entry.kind() == git2::ObjectType::Commit? true, false,
+         is_dir: tree_entry.kind().unwrap() == git2::ObjectType::Tree,
+         is_submodule: tree_entry.kind().unwrap() == git2::ObjectType::Commit,
      }
 
     } 
+}
+
+impl TreeEntry{
+        pub fn set_size(&mut self, size: usize) {
+        self.size = size;
+    }
 }
  /*
   active = "tree"
@@ -104,9 +119,36 @@ impl From<TreeEntry> for git2::TreeEntry {
 #[template(path = "tree.html")]
 pub struct Tree {
     pub base: RepoBase,
+    pub path: String,
     pub path_parts: Vec<PathPart>,
     pub parent_path: Option<String>,
     pub entries: Vec<TreeEntry>,
-    pub blame_bool: bool,
+    pub show_blame: bool,
+    pub active: &'static str,
 }
+
+impl Tree {
+    pub fn new (repo: Repository)-> Self{
+        let base = RepoBase::new(&repo);
+        let entries: Vec<TreeEntry> = repo.tree().unwrap().iter().map(|item|
+             {
+                 let mut entry = TreeEntry::from(item);
+                 let size = item.to_object(&repo.repo().unwrap()).unwrap().peel_to_blob().unwrap().size();
+                 entry.set_size(size);
+                 entry}
+        ).collect();
+        Self{
+            base,
+            path: "".to_owned(),
+            path_parts: vec![],
+            parent_path: None,
+            entries,
+            show_blame : false,
+            active : "tree",
+        }
+    }
+
+ 
+}
+
 with_ctx!(Tree);
