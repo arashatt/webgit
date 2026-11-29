@@ -1,14 +1,13 @@
+use crate::git::repository::Repository;
 use askama::Template;
 use git2::ObjectType;
-use crate::git::repository::Repository;
-
 
 struct PathPart {
     name: String,
     path: String,
 }
 
-struct BranchOpt{
+struct BranchOpt {
     name: String,
     selected: bool,
 }
@@ -39,10 +38,10 @@ macro_rules! with_ctx {
  *   search_text: String
 */
 pub struct RepoBase {
-    pub repo: String,
-    pub head: String,
-    pub branches: Vec<BranchOpt>,
-    pub description: String,
+    repo: String,
+    head: String,
+    branches: Vec<BranchOpt>,
+    description: String,
     owner: String,
     has_stats: bool,
     has_about: bool,
@@ -51,10 +50,10 @@ pub struct RepoBase {
 }
 
 impl RepoBase {
-    pub fn new(repo: &Repository) -> Self{
+    pub fn new(repo: &Repository) -> Self {
         // let tree = repo.tree().unwrap();
-        Self{
-            repo: repo.name().clone(),  
+        Self {
+            repo: repo.name().clone(),
             head: "head TODO".to_owned(),
             branches: vec![],
             description: "TODO".to_owned(),
@@ -64,47 +63,45 @@ impl RepoBase {
             search_type: "".to_owned(),
             search_text: "".to_owned(),
         }
-    }   
+    }
 }
-
 
 struct TreeEntry {
     name: String,
     path: String,
     mode: String,
-    size: usize, 
-    is_dir: bool ,
+    size: usize,
+    is_dir: bool,
     is_submodule: bool,
 }
 
 impl From<git2::TreeEntry<'_>> for TreeEntry {
-    fn from(tree_entry: git2::TreeEntry<'_>) -> Self{
-     let num2str = |a: i32| match a {
-        0o100644 => "-rw-r--r--".to_owned(),
-        0o100755 => "Executable file".to_owned(),
-        0o120000 => "lrwxrwxrwx".to_owned(),
-        0o040000 => "d---------".to_owned(),
-        _ => a.to_string(),
-    };
+    fn from(tree_entry: git2::TreeEntry<'_>) -> Self {
+        let num2str = |a: i32| match a {
+            0o100644 => "-rw-r--r--".to_owned(),
+            0o100755 => "Executable file".to_owned(),
+            0o120000 => "lrwxrwxrwx".to_owned(),
+            0o040000 => "d---------".to_owned(),
+            _ => a.to_string(),
+        };
 
-     Self {
-         name: tree_entry.name().unwrap().to_owned(),
-         path: "TODO placeholder".to_owned(),
-         mode: num2str(tree_entry.filemode()),
-         size: 0,// TODO!
-         is_dir: tree_entry.kind().unwrap() == git2::ObjectType::Tree,
-         is_submodule: tree_entry.kind().unwrap() == git2::ObjectType::Commit,
-     }
-
-    } 
+        Self {
+            name: tree_entry.name().unwrap().to_owned(),
+            path: "TODO placeholder".to_owned(),
+            mode: num2str(tree_entry.filemode()),
+            size: 0, // TODO!
+            is_dir: tree_entry.kind().unwrap() == git2::ObjectType::Tree,
+            is_submodule: tree_entry.kind().unwrap() == git2::ObjectType::Commit,
+        }
+    }
 }
 
-impl TreeEntry{
-        pub fn set_size(&mut self, size: usize) {
+impl TreeEntry {
+    pub fn set_size(&mut self, size: usize) {
         self.size = size;
     }
 }
- /*
+/*
   active = "tree"
   Fields:
     path: String                   current directory, "" at the root
@@ -119,42 +116,44 @@ impl TreeEntry{
 #[derive(Template)]
 #[template(path = "tree.html")]
 pub struct Tree {
-    pub base: RepoBase,
-    pub path: String,
-    pub path_parts: Vec<PathPart>,
-    pub parent_path: Option<String>,
-    pub entries: Vec<TreeEntry>,
-    pub show_blame: bool,
-    pub active: &'static str,
+    base: RepoBase,
+    path: String,
+    path_parts: Vec<PathPart>,
+    parent_path: Option<String>,
+    entries: Vec<TreeEntry>,
+    show_blame: bool,
+    active: &'static str,
 }
 
 impl Tree {
-    pub fn new (repo: Repository)-> Self{
+    pub fn new(repo: Repository) -> Self {
         let base = RepoBase::new(&repo);
-        let entries: Vec<TreeEntry> = repo.tree().unwrap().iter().map(|item|
-             {
-                 let repo = repo.repo().unwrap();
-                 let object = item.to_object(repo).unwrap();
-                 let mut size = 0 ;
-                 if object.kind().unwrap() == ObjectType::Blob {
-                 size = object.peel_to_blob().unwrap().size();
-                 }
-                 let mut entry = TreeEntry::from(item);
-                 entry.set_size(size);
-                 entry}
-        ).collect();
-        Self{
+        let entries: Vec<TreeEntry> = repo
+            .tree()
+            .unwrap()
+            .iter()
+            .map(|item| {
+                let repo = repo.repo().unwrap();
+                let object = item.to_object(repo).unwrap();
+                let mut size = 0;
+                if object.kind().unwrap() == ObjectType::Blob {
+                    size = object.peel_to_blob().unwrap().size();
+                }
+                let mut entry = TreeEntry::from(item);
+                entry.set_size(size);
+                entry
+            })
+            .collect();
+        Self {
             base,
             path: "".to_owned(),
             path_parts: vec![],
             parent_path: None,
             entries,
-            show_blame : false,
-            active : "tree",
+            show_blame: false,
+            active: "tree",
         }
     }
-
- 
 }
 
 with_ctx!(Tree);

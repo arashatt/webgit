@@ -4,7 +4,6 @@
 //! cargo run -p example-form
 //! ```
 
-use std::path::Path as OsPath;
 use askama::Template;
 use axum::response::IntoResponse;
 use axum::{
@@ -15,13 +14,12 @@ use axum::{
     response::Html,
     routing::get,
 };
-use git2::Repository;
 use serde::Deserialize;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 mod git;
 mod html;
 use git::repository::Repository as Repo;
-use html::html::{RepoBase, Tree};
+use html::html::Tree;
 use tower_http::normalize_path::NormalizePathLayer;
 use tower_http::services::ServeDir;
 use tower_layer::Layer;
@@ -98,22 +96,6 @@ async fn accept_form(Form(input): Form<Input>) -> Html<String> {
     Html(format!("email='{}'\nname='{}'\n", input.email, input.name))
 }
 async fn index(Path(name): Path<String>) -> (StatusCode, Html<String>) {
-    dbg!(&name);
-    let path_template = format!(
-        "{}/{}",
-        std::env::var("HOME").expect("Home variable doesn't exist"),
-        name
-    );
-    let path = OsPath::new(&path_template);
-    let repo = match Repository::open(path) {
-        Ok(repo) => repo,
-        Err(_e) => {
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Html(format!("Faild to Open repo")),
-            );
-        }
-    };
     let repo = Repo::open(name).unwrap();
     let tree = Tree::new(repo);
 

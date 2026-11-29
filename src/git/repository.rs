@@ -6,7 +6,6 @@ use git2::Tree;
 pub struct Repository {
     name: String,
     repo: Repo,
-    index: Index,
 }
 
 impl Repository {
@@ -17,8 +16,7 @@ impl Repository {
             name
         );
         let repo = Repo::open(&path_template)?;
-        let index = repo.index().unwrap();
-        Ok(Self { name, repo, index })
+        Ok(Self { name, repo })
     }
     pub fn repo(&self) -> Result<&Repo, git2::Error> {
         Ok(&self.repo)
@@ -30,12 +28,11 @@ impl Repository {
     pub fn tree(&self) -> Result<Tree, git2::Error> {
         Ok(self.head()?.peel_to_tree().unwrap())
     }
-    
+
     pub fn name(&self) -> &String {
         &self.name
     }
     pub fn index(&self) -> Result<Index, git2::Error> {
         Ok(self.repo.index().unwrap())
     }
-
 }
