@@ -36,7 +36,7 @@ macro_rules! with_ctx {
  *   has_about: bool                show the about tab
  *   search_type: String            grep | author | committer | range
  *   search_text: String
-*/
+ */
 pub struct RepoBase {
     repo: String,
     head: String,
@@ -134,10 +134,14 @@ impl Tree {
             .iter()
             .map(|item| {
                 let repo = repo.repo().unwrap();
-                let object = item.to_object(repo).unwrap();
+
                 let mut size = 0;
-                if object.kind().unwrap() == ObjectType::Blob {
-                    size = object.peel_to_blob().unwrap().size();
+                if item.kind().unwrap() == ObjectType::Blob {
+                    let object = item.to_object(repo).unwrap();
+
+                    if object.kind().unwrap() == ObjectType::Blob {
+                        size = object.peel_to_blob().unwrap().size();
+                    }
                 }
                 let mut entry = TreeEntry::from(item);
                 entry.set_size(size);
