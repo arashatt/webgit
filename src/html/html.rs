@@ -1,4 +1,5 @@
 use askama::Template;
+use git2::ObjectType;
 use crate::git::repository::Repository;
 
 
@@ -132,8 +133,13 @@ impl Tree {
         let base = RepoBase::new(&repo);
         let entries: Vec<TreeEntry> = repo.tree().unwrap().iter().map(|item|
              {
+                 let repo = repo.repo().unwrap();
+                 let object = item.to_object(repo).unwrap();
+                 let mut size = 0 ;
+                 if object.kind().unwrap() == ObjectType::Blob {
+                 size = object.peel_to_blob().unwrap().size();
+                 }
                  let mut entry = TreeEntry::from(item);
-                 let size = item.to_object(&repo.repo().unwrap()).unwrap().peel_to_blob().unwrap().size();
                  entry.set_size(size);
                  entry}
         ).collect();
