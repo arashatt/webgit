@@ -126,36 +126,50 @@ pub struct Tree {
 }
 
 impl Tree {
-    pub fn new(repo: Repository) -> Self {
+    pub fn new(repo: Repository) -> Result<Self, git2::Error> {
         let base = RepoBase::new(&repo);
-        let entries: Vec<TreeEntry> = repo
-            .tree()
-            .unwrap()
+        let entries: Result<Vec<TreeEntry>, git2::Error> = repo
+            .tree()?
             .iter()
             .map(|item| {
-                let repo = repo.repo().unwrap();
-
+                let repo = repo.repo()?;
                 let mut size = 0;
-                if item.kind().unwrap() == ObjectType::Blob {
-                    let object = item.to_object(repo).unwrap();
+                if item.kind() == Some(ObjectType::Blob) {
+                    let object: git2::Object<'_> = item.to_object(repo)?;
 
-                    if object.kind().unwrap() == ObjectType::Blob {
-                        size = object.peel_to_blob().unwrap().size();
+                    if object.kind() == Some(ObjectType::Blob) {
+                        size = object.peel_to_blob()?.size();
                     }
                 }
                 let mut entry = TreeEntry::from(item);
                 entry.set_size(size);
-                entry
+                Ok(entry)
             })
             .collect();
-        Self {
+      Ok(  Self {
             base,
             path: "".to_owned(),
             path_parts: vec![],
             parent_path: None,
-            entries,
+            entries: entries?,
             show_blame: false,
             active: "tree",
+        })
+    }
+}
+
+#[derive(Template)]
+#[template(path = "error.html")]
+pub struct Error {
+    status: u16,
+    message: String,
+}
+
+impl From<git2::Error> for Error {
+    fn from(err: git2::Error) -> Self {
+        Self {
+            status: 502,
+            message: format!("ERROR CLASS:{:?} MESSAGE:{}", err.class(), err.message()),
         }
     }
 }

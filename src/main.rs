@@ -99,7 +99,15 @@ async fn index(Path(name): Path<String>) -> (StatusCode, Html<String>) {
     let repo = Repo::open(name).unwrap();
     let tree = Tree::new(repo);
 
-    (StatusCode::OK, Html(tree.render().unwrap()))
+    match tree {
+        Ok(tree )=> (StatusCode::OK, Html(tree.render().unwrap())),
+        Err(e) => {
+            
+            let error = html::html::Error::from(e);
+            (StatusCode::INTERNAL_SERVER_ERROR, Html(error.render().unwrap())) }
+
+    }
+
 }
 
 async fn blob(Path((id, blob)): Path<(String, String)>) -> impl IntoResponse {
