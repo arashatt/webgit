@@ -35,4 +35,10 @@ impl Repository {
     pub fn index(&self) -> Result<Index, git2::Error> {
         Ok(self.repo.index().unwrap())
     }
+    pub fn traverse(tree: Tree) {
+        let traverse = tree.walk(git2::TreeWalkMode::PreOrder, |name, entry| {
+
+            git2::TreeWalkResult::Skip
+        });
+    }
 }

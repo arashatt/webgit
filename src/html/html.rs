@@ -75,8 +75,8 @@ struct TreeEntry {
     is_submodule: bool,
 }
 
-impl From<git2::TreeEntry<'_>> for TreeEntry {
-    fn from(tree_entry: git2::TreeEntry<'_>) -> Self {
+impl From<&git2::TreeEntry<'_>> for TreeEntry {
+    fn from(tree_entry: &git2::TreeEntry<'_>) -> Self {
         let num2str = |a: i32| match a {
             0o100644 => "-rw-r--r--".to_owned(),
             0o100755 => "Executable file".to_owned(),
@@ -100,6 +100,10 @@ impl TreeEntry {
     pub fn set_size(&mut self, size: usize) {
         self.size = size;
     }
+    pub fn set_path(&mut self, path: String) {
+        self.path = path;
+    }
+
 }
 /*
   active = "tree"
@@ -128,30 +132,32 @@ pub struct Tree {
 impl Tree {
     pub fn new(repo: Repository) -> Result<Self, git2::Error> {
         let base = RepoBase::new(&repo);
-        let entries: Result<Vec<TreeEntry>, git2::Error> = repo
-            .tree()?
-            .iter()
-            .map(|item| {
-                let repo = repo.repo()?;
-                let mut size = 0;
-                if item.kind() == Some(ObjectType::Blob) {
-                    let object: git2::Object<'_> = item.to_object(repo)?;
+        let internal_repo = repo.repo()?;
+        let mut entries = Vec::<TreeEntry>::new();
+        repo
+            .tree()?.walk(git2::TreeWalkMode::PreOrder, |name, entry| {
+
+let mut size = 0;
+                if entry.kind() == Some(ObjectType::Blob) {
+                    let object: git2::Object<'_> = entry.to_object(internal_repo).unwrap();
 
                     if object.kind() == Some(ObjectType::Blob) {
-                        size = object.peel_to_blob()?.size();
+                        size = object.peel_to_blob().unwrap().size();
                     }
                 }
-                let mut entry = TreeEntry::from(item);
+                let mut entry = TreeEntry::from(entry);
                 entry.set_size(size);
-                Ok(entry)
-            })
-            .collect();
+                entry.set_path(name.to_owned());
+                entries.push(entry);
+                git2::TreeWalkResult::Skip
+        })?;
+        
       Ok(  Self {
             base,
             path: "".to_owned(),
             path_parts: vec![],
             parent_path: None,
-            entries: entries?,
+            entries: entries,
             show_blame: false,
             active: "tree",
         })
