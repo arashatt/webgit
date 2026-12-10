@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{#
+  Shared by the repository index and the site about page. Fields:
+    title: String              site title (shown large in the header)
+    subtitle: String
+    query: String              current search text
+    has_site_about: bool       show the about tab
+    active: &'static str       index | about
+    footer: String
+#}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block header %}
+<table id="header">
+<tr>
+<td class="logo" rowspan="2"><a href="/">{% include "logo.html" %}</a></td>
+<td class="main">{{ title }}</td>
+</tr>
+<tr><td class="sub">{{ subtitle }}</td></tr>
+</table>
+{% endblock %}
+
+{% block tabs %}
+<table class="tabs"><tr><td>
+<a{% if active == "index" %} class="active"{% endif %} href="/">index</a>
+{% if has_site_about %}<a{% if active == "about" %} class="active"{% endif %} href="/about/">about</a>{% endif %}
+</td><td class="form"><form class="right" method="get" action="/">
+<input class="txt" type="search" size="10" name="q" value="{{ query }}">
+<input type="submit" value="search">
+</form></td></tr></table>
+{% endblock %}
+
+{% block footer %}{{ footer }}{% endblock %}

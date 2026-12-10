@@ -1,0 +1,13 @@
+{% extends "index_base.html" %}
+
+{#
+  active = "about". Fields from index_base.html plus:
+    readme_html: String
+      ALREADY-SANITIZED html, printed with |safe, so never pass raw file content.
+      For example: render markdown with raw html disabled, then run the result
+      through the ammonia crate.
+#}
+
+{% block content %}
+<div id="summary">{{ readme_html|safe }}</div>
+{% endblock %}
