@@ -6,31 +6,40 @@
     path: String                   full file path
     path_parts: Vec<PathPart>      PathPart { name, path }, the last item is the file itself
     blob_id: String
-    size: String                   pre-formatted, e.g. "12.4k"
+    show_blame: bool               blame is enabled (adds a blame link for text files)
+    show_linenumbers: bool         enable-tree-linenumbers (on by default in cgit)
     binary: bool
-    truncated: bool                true if `lines` was cut because the file is large
-    lines: Vec<String>             empty when binary; every element keeps its trailing
-                                   newline (use content.split_inclusive('\n'))
-  Both columns are built from the same `lines`. The line-number links are block
+    limit_error: String            non-empty when the blob is over the display limit, e.g.
+                                   "blob size (2048KB) exceeds display size limit (1024KB)."
+    lines: Vec<String>             text files: every element keeps its trailing newline
+                                   (use content.split_inclusive('\n'))
+    hex_rows: Vec<HexRow>          binary files: HexRow { offset, hex, ascii }, one row per 16 bytes,
+                                   formatted like hexdump -C (offset "0010", hex "de ad be ef ...")
+  Both text columns are built from the same `lines`. The line-number links are block
   elements (see cgit.css), so the template needs no newlines inside the <pre> blocks.
 #}
 
 {% block path_bar %}
-<div class="path">path: <a href="/{{ repo }}/tree/?h={{ head|urlencode_strict }}">root</a>{% for part in path_parts %}/<a href="/{{ repo }}/tree/{{ part.path|urlencode }}?h={{ head|urlencode_strict }}">{{ part.name }}</a>{% endfor %} (<a href="/{{ repo }}/plain/{{ path|urlencode }}?h={{ head|urlencode_strict }}">plain</a>) ({{ size }})</div>
+<div class="path">path: <a href="/{{ repo }}/tree/?h={{ head|urlencode_strict }}">root</a>{% for part in path_parts %}/<a href="/{{ repo }}/tree/{{ part.path|urlencode }}?h={{ head|urlencode_strict }}">{{ part.name }}</a>{% endfor %}</div>
 {% endblock %}
 
 {% block content %}
+<div>blob: {{ blob_id }} (<a href="/{{ repo }}/plain/{{ path|urlencode }}?h={{ head|urlencode_strict }}">plain</a>){% if show_blame && !binary %} (<a href="/{{ repo }}/blame/{{ path|urlencode }}?h={{ head|urlencode_strict }}">blame</a>){% endif %}</div>
+{% if !limit_error.is_empty() %}
+<div class="error">{{ limit_error }}</div>
+{% else %}
 {% if binary %}
-<div>blob: {{ blob_id }} (binary: {{ size }})</div>
+<table class="bin-blob">
+<tr><th>ofs</th><th>hex dump</th><th>ascii</th></tr>
+{% for r in hex_rows %}<tr><td class="right">{{ r.offset }}</td><td class="hex">{{ r.hex }}</td><td class="hex">{{ r.ascii }}</td></tr>{% endfor %}
+</table>
 {% else %}
 <table class="blob">
 <tr>
-<td class="linenumbers"><pre>{% for _ in lines %}<a id="n{{ loop.index }}" href="#n{{ loop.index }}">{{ loop.index }}</a>{% endfor %}</pre></td>
+{% if show_linenumbers %}<td class="linenumbers"><pre>{% for _ in lines %}<a id="n{{ loop.index }}" href="#n{{ loop.index }}">{{ loop.index }}</a>{% endfor %}</pre></td>{% endif %}
 <td class="lines"><pre><code>{% for line in lines %}{{ line }}{% endfor %}</code></pre></td>
 </tr>
 </table>
-{% if truncated %}
-<div>... file truncated ({{ size }}), <a href="/{{ repo }}/plain/{{ path|urlencode }}?h={{ head|urlencode_strict }}">view plain</a></div>
 {% endif %}
 {% endif %}
 {% endblock %}

@@ -2,8 +2,17 @@
 
 {#
   active = "diff"
-  Fields: opts, diffstat, patches, same types as commit.html
+  Fields:
+    opts, diffstat, patches        same types as commit.html
+    path: String                   "" or the path the diff is limited to
+    path_parts: Vec<PathPart>      PathPart { name, path }, empty when path is ""
 #}
+
+{% block path_bar %}
+{% if !path.is_empty() %}
+<div class="path">path: <a href="/{{ repo }}/diff/?id={{ opts.id }}{% if !opts.id2.is_empty() %}&amp;id2={{ opts.id2 }}{% endif %}">root</a>{% for part in path_parts %}/<a href="/{{ repo }}/diff/{{ part.path|urlencode }}?id={{ opts.id }}{% if !opts.id2.is_empty() %}&amp;id2={{ opts.id2 }}{% endif %}">{{ part.name }}</a>{% endfor %}</div>
+{% endif %}
+{% endblock %}
 
 {% block content %}
 {% include "_panel.html" %}

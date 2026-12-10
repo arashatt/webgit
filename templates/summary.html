@@ -10,6 +10,9 @@
                                            files, insertions, deletions, refs: Vec<Deco> }
                                   Deco { kind, name, url }  kind: branch-deco | tag-deco | tag-annotated-deco | remote-deco | deco
     has_more_branches, has_more_tags, has_more_commits: bool
+    show_files, show_lines: bool  Files / Lines columns of the commit list
+                                  (cgit shows Lines only together with Files)
+    Remote branches (enable-remote-branches) are just extra BranchRow entries, e.g. name "origin/main".
     clone_urls: Vec<String>
 #}
 
@@ -43,14 +46,13 @@
 {% endif %}
 
 <tr class="nohover"><td colspan="5">&nbsp;</td></tr>
-<tr class="nohover"><th class="left">Age</th><th class="left">Commit message</th><th class="left">Author</th><th class="left">Files</th><th class="left">Lines</th></tr>
+<tr class="nohover"><th class="left">Age</th><th class="left">Commit message</th><th class="left">Author</th>{% if show_files %}<th class="left">Files</th>{% if show_lines %}<th class="left">Lines</th>{% endif %}{% endif %}</tr>
 {% for c in commits %}
 <tr>
 <td><span class="{{ c.age_class }}" title="{{ c.date }}">{{ c.age }}</span></td>
 <td class="logsubject"><a href="/{{ repo }}/commit/?id={{ c.id }}">{{ c.subject }}</a>{% for d in c.refs %}<a class="{{ d.kind }}" href="{{ d.url }}">{{ d.name }}</a>{% endfor %}</td>
 <td>{{ c.author }}</td>
-<td>{{ c.files }}</td>
-<td><span class="deletions">-{{ c.deletions }}</span>/<span class="insertions">+{{ c.insertions }}</span></td>
+{% if show_files %}<td>{{ c.files }}</td>{% if show_lines %}<td><span class="deletions">-{{ c.deletions }}</span>/<span class="insertions">+{{ c.insertions }}</span></td>{% endif %}{% endif %}
 </tr>
 {% endfor %}
 {% if has_more_commits %}

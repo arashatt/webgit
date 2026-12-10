@@ -1,57 +1,46 @@
-{% extends "base.html" %}
+{% extends "index_base.html" %}
 
 {#
-  Fields:
-    title: String            e.g. "Git repository browser"
-    subtitle: String         shown under the title
-    query: String            current search text
-    groups: Vec<RepoGroup>   RepoGroup { name, repos: Vec<RepoRow> }
-                             name may be "" (no section heading row)
+  active = "index". Fields from index_base.html (title, subtitle, query, has_site_about, active, footer) plus:
+    show_owner: bool           enable-index-owner
+    show_links: bool           enable-index-links (summary / log / tree buttons per repo)
+    cols: usize                table columns: 3 + (show_owner ? 1 : 0) + (show_links ? 1 : 0)
+    groups: Vec<RepoGroup>     RepoGroup { name, repos: Vec<RepoRow> }
+                               name may be "" (no section heading row)
       RepoRow { name, description, owner, idle, age_class, sublevel: bool }
       age_class: age-mins | age-hours | age-days | age-weeks | age-months | age-years
+    pages: Vec<PagerLink>      PagerLink { label, title, url, current: bool }, e.g. label "[2]", title "Page 2";
+                               empty or a single entry means no pager (cgit's max-repo-count paging)
+  Sort keys cgit understands: name, desc, owner, idle.
 #}
-
-{% block title %}{{ title }}{% endblock %}
-
-{% block header %}
-<table id="header">
-<tr>
-<td class="logo" rowspan="2"><a href="/">{% include "logo.html" %}</a></td>
-<td class="main">{{ title }}</td>
-</tr>
-<tr><td class="sub">{{ subtitle }}</td></tr>
-</table>
-{% endblock %}
-
-{% block tabs %}
-<table class="tabs"><tr><td>
-<a class="active" href="/">Index</a>
-</td><td class="form"><form class="right" method="get" action="/">
-<input class="txt" type="search" size="10" name="q" value="{{ query }}">
-<input type="submit" value="search">
-</form></td></tr></table>
-{% endblock %}
 
 {% block content %}
 <table class="list nowrap">
 <tr class="nohover">
-<th class="left"><a class="button" href="/?s=name">Name</a></th>
-<th class="left"><a class="button" href="/?s=info">Description</a></th>
-<th class="left"><a class="button" href="/?s=owner">Owner</a></th>
-<th class="left"><a class="button" href="/?s=idle">Idle</a></th>
+<th class="left"><a class="button" href="/?s=name{% if !query.is_empty() %}&amp;q={{ query|urlencode }}{% endif %}">Name</a></th>
+<th class="left"><a class="button" href="/?s=desc{% if !query.is_empty() %}&amp;q={{ query|urlencode }}{% endif %}">Description</a></th>
+{% if show_owner %}<th class="left"><a class="button" href="/?s=owner{% if !query.is_empty() %}&amp;q={{ query|urlencode }}{% endif %}">Owner</a></th>{% endif %}
+<th class="left"><a class="button" href="/?s=idle{% if !query.is_empty() %}&amp;q={{ query|urlencode }}{% endif %}">Idle</a></th>
+{% if show_links %}<th class="left">Links</th>{% endif %}
 </tr>
 {% for g in groups %}
 {% if !g.name.is_empty() %}
-<tr class="nohover"><td colspan="4" class="reposection">{{ g.name }}</td></tr>
+<tr class="nohover"><td colspan="{{ cols }}" class="reposection">{{ g.name }}</td></tr>
 {% endif %}
 {% for r in g.repos %}
 <tr>
 <td class="{% if r.sublevel %}sublevel-repo{% else %}toplevel-repo{% endif %}"><a title="{{ r.name }}" href="/{{ r.name|urlencode }}/">{{ r.name }}</a></td>
 <td><a href="/{{ r.name|urlencode }}/">{{ r.description }}</a></td>
-<td>{{ r.owner }}</td>
+{% if show_owner %}<td>{{ r.owner }}</td>{% endif %}
 <td><span class="{{ r.age_class }}">{{ r.idle }}</span></td>
+{% if show_links %}<td><a class="button" href="/{{ r.name|urlencode }}/">summary</a><a class="button" href="/{{ r.name|urlencode }}/log/">log</a><a class="button" href="/{{ r.name|urlencode }}/tree/">tree</a></td>{% endif %}
 </tr>
 {% endfor %}
 {% endfor %}
 </table>
+{% if pages.len() > 1 %}
+<ul class="pager">
+{% for p in pages %}<li><a{% if p.current %} class="current"{% endif %} href="{{ p.url }}" title="{{ p.title }}">{{ p.label }}</a></li>{% endfor %}
+</ul>
+{% endif %}
 {% endblock %}

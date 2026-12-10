@@ -239,3 +239,30 @@ div#cgit table.stats td.sum { color: #c00; font-weight: bold; }
 	div#cgit table.tabs td { display: block; padding: 0 .5em; text-align: left; }
 	div#cgit table.diffstat td.graph { width: auto; }
 }
+
+/* ---------- commit graph, binary blobs, numbered pager ---------- */
+
+div#cgit table.list td.commitgraph { font-family: monospace; white-space: pre; }
+div#cgit table.list td.commitgraph div { white-space: pre; }
+div#cgit .column1 { color: #a00; }
+div#cgit .column2 { color: #0a0; }
+div#cgit .column3 { color: #aa0; }
+div#cgit .column4 { color: #00a; }
+div#cgit .column5 { color: #a0a; }
+div#cgit .column6 { color: #0aa; }
+
+div#cgit table.bin-blob { margin-top: .5em; border: solid 1px #000; }
+div#cgit table.bin-blob th {
+	padding: .5em 1em;
+	font-family: monospace;
+	white-space: pre;
+	border: solid 1px #777;
+}
+div#cgit table.bin-blob td {
+	padding: 0 1em;
+	font-family: monospace;
+	white-space: pre;
+	border-left: solid 1px #777;
+}
+
+div#cgit ul.pager .current { font-weight: bold; }

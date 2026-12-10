@@ -4,40 +4,65 @@
   active = "log"
   Fields:
     commits: Vec<LogRow>
-      LogRow { id, age, age_class, date, subject, message, author, files, insertions, deletions, refs: Vec<Deco> }
-      message is the body below the subject; only shown when showmsg is true
+      LogRow { id, path, age, age_class, date, subject, message, author, files, insertions, deletions,
+               refs: Vec<Deco>, graph: Vec<GraphSeg>, graph_pre: Vec<GraphLine>, graph_pad: Vec<GraphLine> }
+      path:    path to put in this commit's link ("" for none). With follow-links it can be a file's old name.
+      message: body below the subject, only shown when showmsg is true
       Deco { kind, name, url }
+      graph fields are only used when show_graph is true (enable-commit-graph):
+        graph      the commit's own segment, e.g. [GraphSeg { text: "* ", color: 1 }]
+        graph_pre  graph-only lines printed in rows before this commit's row
+        graph_pad  graph lines printed next to the message row, one per message line
+      GraphLine { segs: Vec<GraphSeg> }    GraphSeg { text, color }    color: 0 = none, 1..=6 = column colour
+    path: String                  "" for the whole repo, else the path being logged
+    path_parts: Vec<PathPart>     PathPart { name, path }, empty when path is ""
     showmsg: bool
-    page_url: String        current log URL without ofs/showmsg, must already contain "?",
-                            e.g. "/linux.git/log/?h=master" (add &qt=..&q=.. for searches)
-    prev_ofs: Option<usize>
-    next_ofs: Option<usize>
+    show_graph: bool              enable-commit-graph
+    show_files: bool              Files column
+    show_lines: bool              Lines column (cgit shows it only together with Files)
+    msg_cols: usize               columns from "Commit message" to the last one:
+                                  2 + (Files ? 1 : 0) + (Files and Lines ? 1 : 0)
+    ofs: usize                    current offset
+    page_url: String              this log page's URL without ofs/showmsg; it must already contain "?",
+                                  e.g. "/linux.git/log/Makefile?h=master" (add &follow=1 or &qt=..&q=.. as needed)
+    prev_ofs: Option<usize>, next_ofs: Option<usize>
 #}
+
+{% block path_bar %}
+{% if !path.is_empty() %}
+<div class="path">path: <a href="/{{ repo }}/log/?h={{ head|urlencode_strict }}">root</a>{% for part in path_parts %}/<a href="/{{ repo }}/log/{{ part.path|urlencode }}?h={{ head|urlencode_strict }}">{{ part.name }}</a>{% endfor %}</div>
+{% endif %}
+{% endblock %}
 
 {% block content %}
 <table class="list nowrap">
 <tr class="nohover">
 <th class="left">Age</th>
-<th class="left">Commit message ({% if showmsg %}<a href="{{ page_url }}">Collapse</a>{% else %}<a href="{{ page_url }}&amp;showmsg=1">Expand</a>{% endif %})</th>
+{% if show_graph %}<th></th>{% endif %}
+<th class="left">Commit message ({% if showmsg %}<a href="{{ page_url }}&amp;ofs={{ ofs }}">Collapse</a>{% else %}<a href="{{ page_url }}&amp;ofs={{ ofs }}&amp;showmsg=1">Expand</a>{% endif %})</th>
 <th class="left">Author</th>
-<th class="left">Files</th>
-<th class="left">Lines</th>
+{% if show_files %}<th class="left">Files</th>{% if show_lines %}<th class="left">Lines</th>{% endif %}{% endif %}
 </tr>
 {% for c in commits %}
+{% if show_graph %}
+{% for ln in c.graph_pre %}
+<tr class="nohover"><td></td><td class="commitgraph">{% for s in ln.segs %}<span class="column{{ s.color }}">{{ s.text }}</span>{% endfor %}</td><td colspan="{{ msg_cols }}"></td></tr>
+{% endfor %}
+{% endif %}
 <tr>
 <td><span class="{{ c.age_class }}" title="{{ c.date }}">{{ c.age }}</span></td>
-<td class="logsubject"><a href="/{{ repo }}/commit/?id={{ c.id }}">{{ c.subject }}</a>{% for d in c.refs %}<a class="{{ d.kind }}" href="{{ d.url }}">{{ d.name }}</a>{% endfor %}</td>
+{% if show_graph %}<td class="commitgraph">{% for s in c.graph %}<span class="column{{ s.color }}">{{ s.text }}</span>{% endfor %}</td>{% endif %}
+<td class="logsubject"><a href="/{{ repo }}/commit/{{ c.path|urlencode }}?id={{ c.id }}">{{ c.subject }}</a>{% for d in c.refs %}<a class="{{ d.kind }}" href="{{ d.url }}">{{ d.name }}</a>{% endfor %}</td>
 <td>{{ c.author }}</td>
-<td>{{ c.files }}</td>
-<td><span class="deletions">-{{ c.deletions }}</span>/<span class="insertions">+{{ c.insertions }}</span></td>
+{% if show_files %}<td>{{ c.files }}</td>{% if show_lines %}<td><span class="deletions">-{{ c.deletions }}</span>/<span class="insertions">+{{ c.insertions }}</span></td>{% endif %}{% endif %}
 </tr>
-{% if showmsg && !c.message.is_empty() %}
-<tr class="nohover-highlight"><td></td><td colspan="4" class="logmsg">{{ c.message }}</td></tr>
+{% if showmsg && (!c.message.is_empty() || !c.graph_pad.is_empty()) %}
+<tr class="nohover-highlight"><td></td>{% if show_graph %}<td class="commitgraph">{% for ln in c.graph_pad %}<div>{% for s in ln.segs %}<span class="column{{ s.color }}">{{ s.text }}</span>{% endfor %}</div>{% endfor %}</td>{% endif %}<td colspan="{{ msg_cols }}" class="logmsg">{{ c.message }}</td></tr>
 {% endif %}
 {% endfor %}
 </table>
 <ul class="pager">
-{% if let Some(p) = prev_ofs %}<li><a href="{{ page_url }}&amp;ofs={{ p }}" rel="prev">[prev]</a></li>{% endif %}
-{% if let Some(n) = next_ofs %}<li><a href="{{ page_url }}&amp;ofs={{ n }}" rel="next">[next]</a></li>{% endif %}
+{% if let Some(p) = prev_ofs %}<li><a href="{{ page_url }}&amp;ofs={{ p }}{% if showmsg %}&amp;showmsg=1{% endif %}" rel="prev">[prev]</a></li>{% endif %}
+{% if let Some(n) = next_ofs %}<li><a href="{{ page_url }}&amp;ofs={{ n }}{% if showmsg %}&amp;showmsg=1{% endif %}" rel="next">[next]</a></li>{% endif %}
 </ul>
 {% endblock %}

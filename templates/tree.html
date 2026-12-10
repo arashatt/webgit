@@ -1,80 +1,41 @@
-{% extends "repo_base.html" %} {# active = "tree" Fields: path: String current
-directory, "" at the root path_parts: Vec<PathPart>
-  PathPart { name, path }, empty at the root parent_path: Option<String>
-    None at the root, Some("") for a top-level dir, else the parent dir entries:
-    Vec<TreeEntry>
-      TreeEntry { name, path, mode, size, is_dir, is_submodule } mode:
-      "d---------" / "-rw-r--r--" / "lrwxrwxrwx"; size: pre-formatted, "" for
-      directories show_blame: bool show the blame button on files #} {% block
-      path_bar %}
-      <div class="path">
-        path:
-        <a href="/{{ repo }}/tree/?h={{ head|urlencode_strict }}">root</a>{% for
-        part in path_parts %}/<a
-          href="/{{ repo }}/tree/{{ part.path|urlencode }}?h={{ head|urlencode_strict }}"
-          >{{ part.name }}</a
-        >{% endfor %} (<a
-          href="/{{ repo }}/plain/{{ path|urlencode }}?h={{ head|urlencode_strict }}"
-          >plain</a
-        >)
-      </div>
-      {% endblock %} {% block content %}
-      <table class="list nowrap">
-        <tr class="nohover">
-          <th class="left">Mode</th>
-          <th class="left">Name</th>
-          <th class="right">Size</th>
-          <th></th>
-        </tr>
-        {% if let Some(p) = parent_path %}
-        <tr>
-          <td class="ls-mode">d---------</td>
-          <td>
-            <a
-              class="ls-dir"
-              href="/{{ repo }}/tree/{{ p|urlencode }}?h={{ head|urlencode_strict }}"
-              >..</a
-            >
-          </td>
-          <td class="ls-size"></td>
-          <td></td>
-        </tr>
-        {% endif %} {% for e in entries %}
-        <tr>
-          <td class="ls-mode">{{ e.mode }}</td>
-          <td>
-            {% if e.is_dir %}<a
-              class="ls-dir"
-              href="/{{ repo }}/tree/{{ e.path|urlencode }}?h={{ head|urlencode_strict }}"
-              >{{ e.name }}</a
-            >{% else %}{% if e.is_submodule %}<span class="ls-mod"
-              >{{ e.name }}</span
-            >{% else %}<a
-              class="ls-blob"
-              href="/{{ repo }}/tree/{{ e.path|urlencode }}?h={{ head|urlencode_strict }}"
-              >{{ e.name }}</a
-            >{% endif %}{% endif %}
-          </td>
-          <td class="ls-size">{{ e.size }}</td>
-          <td>
-            {% if !e.is_submodule %}<a
-              class="button"
-              href="/{{ repo }}/log/{{ e.path|urlencode }}?h={{ head|urlencode_strict }}"
-              >log</a
-            >{% if !e.is_dir %}<a
-              class="button"
-              href="/{{ repo }}/plain/{{ e.path|urlencode }}?h={{ head|urlencode_strict }}"
-              >plain</a
-            >{% if show_blame %}<a
-              class="button"
-              href="/{{ repo }}/blame/{{ e.path|urlencode }}?h={{ head|urlencode_strict }}"
-              >blame</a
-            >{% endif %}{% endif %}{% endif %}
-          </td>
-        </tr>
-        {% endfor %}
-      </table>
-      {% endblock %}
-    </TreeEntry></String
-  ></PathPart
->
+{% extends "repo_base.html" %}
+
+{#
+  active = "tree"
+  Fields:
+    path: String                   current directory, "" at the root
+    path_parts: Vec<PathPart>      PathPart { name, path }, empty at the root
+    parent_path: Option<String>    None at the root, Some("") for a top-level dir, else the parent dir
+    entries: Vec<TreeEntry>
+      TreeEntry { name, path, mode, size, is_dir, is_submodule }
+      mode: "d---------" / "-rw-r--r--" / "lrwxrwxrwx"; size: pre-formatted, "" for directories
+    show_blame: bool               show the blame button on files
+    follow_links: bool             add follow=1 to the log button of files (enable-follow-links)
+    parent_path: the ".." row is optional; pass None to leave it out (I have not confirmed that cgit prints one)
+#}
+
+{% block path_bar %}
+<div class="path">path: <a href="/{{ repo }}/tree/?h={{ head|urlencode_strict }}">root</a>{% for part in path_parts %}/<a href="/{{ repo }}/tree/{{ part.path|urlencode }}?h={{ head|urlencode_strict }}">{{ part.name }}</a>{% endfor %} (<a href="/{{ repo }}/plain/{{ path|urlencode }}?h={{ head|urlencode_strict }}">plain</a>)</div>
+{% endblock %}
+
+{% block content %}
+<table class="list nowrap">
+<tr class="nohover"><th class="left">Mode</th><th class="left">Name</th><th class="right">Size</th><th></th></tr>
+{% if let Some(p) = parent_path %}
+<tr>
+<td class="ls-mode">d---------</td>
+<td><a class="ls-dir" href="/{{ repo }}/tree/{{ p|urlencode }}?h={{ head|urlencode_strict }}">..</a></td>
+<td class="ls-size"></td>
+<td></td>
+</tr>
+{% endif %}
+{% for e in entries %}
+<tr>
+<td class="ls-mode">{{ e.mode }}</td>
+<td>{% if e.is_dir %}<a class="ls-dir" href="/{{ repo }}/tree/{{ e.path|urlencode }}?h={{ head|urlencode_strict }}">{{ e.name }}</a>{% else %}{% if e.is_submodule %}<span class="ls-mod">{{ e.name }}</span>{% else %}<a class="ls-blob" href="/{{ repo }}/tree/{{ e.path|urlencode }}?h={{ head|urlencode_strict }}">{{ e.name }}</a>{% endif %}{% endif %}</td>
+<td class="ls-size">{{ e.size }}</td>
+<td>{% if !e.is_submodule %}<a class="button" href="/{{ repo }}/log/{{ e.path|urlencode }}?h={{ head|urlencode_strict }}{% if follow_links && !e.is_dir %}&amp;follow=1{% endif %}">log</a>{% if !e.is_dir %}<a class="button" href="/{{ repo }}/plain/{{ e.path|urlencode }}?h={{ head|urlencode_strict }}">plain</a>{% if show_blame %}<a class="button" href="/{{ repo }}/blame/{{ e.path|urlencode }}?h={{ head|urlencode_strict }}">blame</a>{% endif %}{% endif %}{% endif %}</td>
+</tr>
+{% endfor %}
+</table>
+{% endblock %}

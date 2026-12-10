@@ -45,8 +45,11 @@ impl Repository {
         });
     }
 
-    pub fn resolve(&self, path: &Path)-> Result<(ObjectType, Object),git2::Error>{
+    pub fn resolve(&self, path: &Path) -> Result<(ObjectType, Object), git2::Error> {
         let object = self.tree()?.get_path(path)?;
-        Ok((object.kind().unwrap(), object.to_object(self.repo().unwrap()).unwrap()))
+        Ok((
+            object.kind().unwrap(),
+            object.to_object(self.repo().unwrap()).unwrap(),
+        ))
     }
 }

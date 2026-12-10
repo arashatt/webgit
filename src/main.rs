@@ -75,10 +75,10 @@ async fn index(Path(mut name): Path<Vec<String>>) -> (StatusCode, Html<String>) 
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Html(error.render().unwrap()),
             )
-        }}
+        }
+    }
 }
-fn tree(tree: &git2::Tree<'_>, p: String){
-}
+fn tree(tree: &git2::Tree<'_>, p: String) {}
 
 async fn blob(Path((id, blob)): Path<(String, String)>) -> impl IntoResponse {
     let repo = Repo::open(id).unwrap();

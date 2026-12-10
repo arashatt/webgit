@@ -19,7 +19,7 @@ impl PathPart {
                 path: path_parts
                     .iter()
                     .take(i + 1)
-                    .map(|item| format!("{}/",item))
+                    .map(|item| format!("{}/", item))
                     .collect(),
             });
         }
@@ -67,6 +67,7 @@ pub struct RepoBase {
     has_about: bool,
     search_type: String,
     search_text: String,
+    footer: String,
 }
 
 impl RepoBase {
@@ -95,6 +96,7 @@ impl RepoBase {
             has_about: false,
             search_type: "".to_owned(),
             search_text: "".to_owned(),
+            footer: "".to_owned(),
         }
     }
 }
@@ -147,6 +149,7 @@ impl TreeEntry {
       TreeEntry { name, path, mode, size, is_dir, is_submodule }
       mode: "d---------" / "-rw-r--r--" / "lrwxrwxrwx"; size: pre-formatted, "" for directories
     show_blame: bool               show the blame button on files
+    follow_links: bool
 */
 
 #[derive(Template)]
@@ -158,44 +161,55 @@ pub struct Tree {
     parent_path: Option<String>,
     entries: Vec<TreeEntry>,
     show_blame: bool,
+    follow_links: bool,
     active: &'static str,
 }
 
 impl Tree {
     pub fn new(repo: Repository, path: Option<String>) -> Result<Self, git2::Error> {
         let base = RepoBase::new(&repo);
-        let pp = if let Some(ref p) = path {PathPart::new(p.clone())} else { vec![]};
+        let pp = if let Some(ref p) = path {
+            PathPart::new(p.clone())
+        } else {
+            vec![]
+        };
         let tree = if let Some(ref p) = path {
-        let (obj_type, obj) = repo.resolve(std::path::Path::new(&p))?;
-        if !(obj_type == ObjectType::Tree) { 
-        return Err(git2::Error::from_str(&format!("Not a valid Directory {:?}",obj_type)));
-        }
-        obj.into_tree().unwrap()
-        }else {
+            let (obj_type, obj) = repo.resolve(std::path::Path::new(&p))?;
+            if !(obj_type == ObjectType::Tree) {
+                return Err(git2::Error::from_str(&format!(
+                    "Not a valid Directory {:?}",
+                    obj_type
+                )));
+            }
+            obj.into_tree().unwrap()
+        } else {
             repo.tree()?
         };
         let internal_repo = repo.repo()?;
         let mut entries = Vec::<TreeEntry>::new();
-            tree
-            .walk(git2::TreeWalkMode::PreOrder, |name, entry| {
-                let mut size = 0;
-                if entry.kind() == Some(ObjectType::Blob) {
-                    let object: git2::Object<'_> = entry.to_object(internal_repo).unwrap();
+        tree.walk(git2::TreeWalkMode::PreOrder, |name, entry| {
+            let mut size = 0;
+            if entry.kind() == Some(ObjectType::Blob) {
+                let object: git2::Object<'_> = entry.to_object(internal_repo).unwrap();
 
-                    if object.kind() == Some(ObjectType::Blob) {
-                        size = object.peel_to_blob().unwrap().size();
-                    }
+                if object.kind() == Some(ObjectType::Blob) {
+                    size = object.peel_to_blob().unwrap().size();
                 }
-                let mut entry = TreeEntry::from(entry);
-                entry.set_size(size);
-                if pp.is_empty(){
-                    entry.set_path(entry.name.to_owned());
-                }else{
-                entry.set_path(format!("{}{}",pp.last().unwrap().path.to_owned(), entry.name));
-                }
-                entries.push(entry);
-                git2::TreeWalkResult::Skip
-            })?;
+            }
+            let mut entry = TreeEntry::from(entry);
+            entry.set_size(size);
+            if pp.is_empty() {
+                entry.set_path(entry.name.to_owned());
+            } else {
+                entry.set_path(format!(
+                    "{}{}",
+                    pp.last().unwrap().path.to_owned(),
+                    entry.name
+                ));
+            }
+            entries.push(entry);
+            git2::TreeWalkResult::Skip
+        })?;
 
         // entries.iter().for_each(|item| {dbg!(&item.path, &item.name);});
         //Getting Path Parts ready
@@ -207,11 +221,51 @@ impl Tree {
             parent_path: None,
             entries,
             show_blame: false,
+            follow_links: false,
             active: "tree",
         })
     }
 }
 
+/*
+*  active = "tree"    (cgit shows blobs under the tree tab)
+*  Fields:
+*    path: String                   full file path
+*    path_parts: Vec<PathPart>      PathPart { name, path }, the last item is the file itself
+*    blob_id: String
+*    show_blame: bool               blame is enabled (adds a blame link for text files)
+*    show_linenumbers: bool         enable-tree-linenumbers (on by default in cgit)
+*    binary: bool
+*    limit_error: String            non-empty when the blob is over the display limit, e.g.
+*                                   "blob size (2048KB) exceeds display size limit (1024KB)."
+*    lines: Vec<String>             text files: every element keeps its trailing newline
+*                                   (use content.split_inclusive('\n'))
+*    hex_rows: Vec<HexRow>          binary files: HexRow { offset, hex, ascii }, one row per 16 bytes,
+*                                   formatted like hexdump -C (offset "0010", hex "de ad be ef ...")
+*  Both text columns are built from the same `lines`. The line-number links are block
+*  elements (see cgit.css), so the template needs no newlines inside the <pre> blocks.
+*/
+
+struct HexRow{
+    offset:String,
+    hex:String,
+    ascii:String,
+}
+#[derive(Template)]
+#[template(path = "blob.html")]
+struct Blob {
+    base: RepoBase,
+    path: String,
+    path_parts: Vec<PathPart>,
+    blob_id: String,
+    show_blame: bool,
+    show_linenumbers: bool,
+    binary: bool,
+    limit_error: String,
+    lines: Vec<String>,
+    hex_rows: Vec<HexRow>,
+    active: &'static str,
+}
 #[derive(Template)]
 #[template(path = "error.html")]
 pub struct Error {
@@ -228,4 +282,4 @@ impl From<git2::Error> for Error {
     }
 }
 
-with_ctx!(Tree);
+with_ctx!(Tree, Blob);
