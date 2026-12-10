@@ -37,7 +37,6 @@ impl Repository {
     }
     pub fn traverse(tree: Tree) {
         let traverse = tree.walk(git2::TreeWalkMode::PreOrder, |name, entry| {
-
             git2::TreeWalkResult::Skip
         });
     }

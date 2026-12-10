@@ -2,9 +2,28 @@ use crate::git::repository::Repository;
 use askama::Template;
 use git2::ObjectType;
 
+//PathPart is flawed, path should be vector of String. so that html file seprates each with /. TODO!
 struct PathPart {
     name: String,
     path: String,
+}
+
+impl PathPart {
+    fn new(path: String) -> Vec<Self> {
+        let mut result = Vec::new();
+        let path_parts: Vec<String> = path.split("/").map(|i| i.to_owned()).collect();
+        for i in 0..path_parts.len() {
+            result.push(Self {
+                name: path_parts.get(i).unwrap().to_owned(),
+                path: path_parts
+                    .iter()
+                    .take(i + 1)
+                    .map(|item| format!("{}/",item))
+                    .collect(),
+            });
+        }
+        result
+    }
 }
 
 struct BranchOpt {
@@ -54,8 +73,21 @@ impl RepoBase {
         // let tree = repo.tree().unwrap();
         Self {
             repo: repo.name().clone(),
-            head: "head TODO".to_owned(),
-            branches: vec![],
+            head: "".to_owned(),
+            branches: repo
+                .repo()
+                .unwrap()
+                .branches(None)
+                .unwrap()
+                .into_iter()
+                .map(|item| {
+                    let (x, _) = item.unwrap();
+                    BranchOpt {
+                        name: x.name().unwrap().unwrap().to_owned(),
+                        selected: false,
+                    }
+                })
+                .collect(),
             description: "TODO".to_owned(),
             owner: "owner TODO".to_owned(),
             has_stats: false,
@@ -103,7 +135,6 @@ impl TreeEntry {
     pub fn set_path(&mut self, path: String) {
         self.path = path;
     }
-
 }
 /*
   active = "tree"
@@ -130,14 +161,13 @@ pub struct Tree {
 }
 
 impl Tree {
-    pub fn new(repo: Repository) -> Result<Self, git2::Error> {
+    pub fn new(repo: Repository, path: Option<String>) -> Result<Self, git2::Error> {
         let base = RepoBase::new(&repo);
         let internal_repo = repo.repo()?;
         let mut entries = Vec::<TreeEntry>::new();
-        repo
-            .tree()?.walk(git2::TreeWalkMode::PreOrder, |name, entry| {
-
-let mut size = 0;
+        repo.tree()?
+            .walk(git2::TreeWalkMode::PreOrder, |name, entry| {
+                let mut size = 0;
                 if entry.kind() == Some(ObjectType::Blob) {
                     let object: git2::Object<'_> = entry.to_object(internal_repo).unwrap();
 
@@ -150,14 +180,18 @@ let mut size = 0;
                 entry.set_path(name.to_owned());
                 entries.push(entry);
                 git2::TreeWalkResult::Skip
-        })?;
-        
-      Ok(  Self {
+            })?;
+
+        Ok(Self {
             base,
             path: "".to_owned(),
-            path_parts: vec![],
+            path_parts: if let Some(p) = path {
+                PathPart::new(p)
+            } else {
+                vec![]
+            },
             parent_path: None,
-            entries: entries,
+            entries,
             show_blame: false,
             active: "tree",
         })

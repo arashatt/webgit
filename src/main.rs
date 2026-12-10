@@ -48,40 +48,12 @@ async fn main() {
 }
 
 fn app() -> Router {
-    let git = Router::new()
-        .route("/{id}", get(index))
-        .route("/{id}/{*filepath}", get(blob));
-
     Router::new()
+        .route("/{id}", get(index))
+        .route("/{id}/tree/{*filepath}", get(index))
+        .route("/{id}/tree", get(index))
+        .route("/{id}/{*filepath}", get(blob))
         .nest_service("/static/", ServeDir::new("static"))
-        .nest("/git", git)
-        .route("/", get(show_form).post(accept_form))
-}
-
-async fn show_form() -> Html<&'static str> {
-    Html(
-        r#"
-        <!doctype html>
-        <html>
-            <head></head>
-            <body>
-                <form action="/" method="post">
-                    <label for="name">
-                        Enter your name:
-                        <input type="text" name="name">
-                    </label>
-
-                    <label>
-                        Enter your email:
-                        <input type="text" name="email">
-                    </label>
-
-                    <input type="submit" value="Subscribe!">
-                </form>
-            </body>
-        </html>
-        "#,
-    )
 }
 
 #[derive(Deserialize, Debug)]
@@ -91,23 +63,21 @@ struct Input {
     email: String,
 }
 
-async fn accept_form(Form(input): Form<Input>) -> Html<String> {
-    dbg!(&input);
-    Html(format!("email='{}'\nname='{}'\n", input.email, input.name))
-}
-async fn index(Path(name): Path<String>) -> (StatusCode, Html<String>) {
-    let repo = Repo::open(name).unwrap();
-    let tree = Tree::new(repo);
+async fn index(Path(mut name): Path<Vec<String>>) -> (StatusCode, Html<String>) {
+    // the first one is always git repository name, the second if any is the path on git repo Tree.
+    let repo = Repo::open(name.remove(0)).unwrap();
+    let tree = Tree::new(repo, name.pop());
 
     match tree {
-        Ok(tree )=> (StatusCode::OK, Html(tree.render().unwrap())),
+        Ok(tree) => (StatusCode::OK, Html(tree.render().unwrap())),
         Err(e) => {
-            
             let error = html::html::Error::from(e);
-            (StatusCode::INTERNAL_SERVER_ERROR, Html(error.render().unwrap())) }
-
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Html(error.render().unwrap()),
+            )
+        }
     }
-
 }
 
 async fn blob(Path((id, blob)): Path<(String, String)>) -> impl IntoResponse {
