@@ -1,23 +1,19 @@
-{% extends "base.html" %}
-
-{#
-  Fields:
-    status: u16        e.g. 404
-    message: String    e.g. "No such repository"
-#}
-
-{% block title %}{{ status }} {{ message }}{% endblock %}
-
-{% block header %}
+{% extends "base.html" %} {# Fields: status: u16 e.g. 404 message: String e.g.
+"No such repository" #} {% block title %}{{ status }} {{ message }}{% endblock
+%} {% block header %}
 <table id="header">
-<tr>
-<td class="logo" rowspan="2"><a href="/">{% include "logo.html" %}</a></td>
-<td class="main"><a href="/">index</a></td>
-</tr>
-<tr><td class="sub"></td></tr>
+  <tr>
+    <td class="logo" rowspan="2"><a href="/">{% include "logo.html" %}</a></td>
+    <td class="main"><a href="/">index</a></td>
+  </tr>
+  <tr>
+    <td class="sub"></td>
+  </tr>
 </table>
-{% endblock %}
-
-{% block content %}
-<div class="error">{{ status }} - {{ message }}</div>
+{% endblock %} {% block content %}
+<div class="error">
+  <p>{{ status }}</p>
+  <p>{{ message }}</p>
+  <p>{{ message1 }}</p>
+</div>
 {% endblock %}

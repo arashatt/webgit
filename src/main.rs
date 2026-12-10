@@ -49,10 +49,10 @@ async fn main() {
 
 fn app() -> Router {
     Router::new()
-        .route("/{id}", get(index))
-        .route("/{id}/tree/{*filepath}", get(index))
-        .route("/{id}/tree", get(index))
-        .route("/{id}/{*filepath}", get(blob))
+        .route("/{reponame}", get(index))
+        .route("/{reponame}/tree/{*filepath}", get(index))
+        .route("/{reponame}/tree", get(index))
+        .route("/{reponame}/{*filepath}", get(blob))
         .nest_service("/static/", ServeDir::new("static"))
 }
 
@@ -83,12 +83,22 @@ fn tree(tree: &git2::Tree<'_>, p: String) {}
 async fn blob(Path((id, blob)): Path<(String, String)>) -> impl IntoResponse {
     let repo = Repo::open(id).unwrap();
     let tree = repo.tree().unwrap();
-    let object = tree.get_name(&blob).unwrap();
+    match tree.get_name(&blob){
+        Some(o) => {let object = o;
+
     let id = object.id();
     let blob = repo.repo().unwrap().find_blob(id).unwrap();
     dbg!(blob.content());
     let content = String::from_utf8(blob.content().to_vec());
-    content.unwrap()
+    (StatusCode::OK, Html(content.unwrap()))
+
+        },
+        None => {
+            let error = html::html::Error::from(git2::Error::from_str("Not Found"));
+            (StatusCode::NOT_FOUND, Html(error.render().unwrap()))
+
+        }
+    }
 }
 
 #[cfg(test)]

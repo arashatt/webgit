@@ -271,13 +271,15 @@ struct Blob {
 pub struct Error {
     status: u16,
     message: String,
+    message1: String,
 }
 
 impl From<git2::Error> for Error {
     fn from(err: git2::Error) -> Self {
         Self {
             status: 502,
-            message: format!("ERROR CLASS:{:?} MESSAGE:{}", err.class(), err.message()),
+            message: format!("ERROR CLASS:{:?}", err.class()),
+            message1: format!("MESSAGE:{}",err.message()),
         }
     }
 }
