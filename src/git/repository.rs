@@ -1,4 +1,8 @@
+use std::path::Path;
+
 use git2::Index;
+use git2::Object;
+use git2::ObjectType;
 use git2::Reference;
 use git2::Repository as Repo;
 use git2::Tree;
@@ -39,5 +43,10 @@ impl Repository {
         let traverse = tree.walk(git2::TreeWalkMode::PreOrder, |name, entry| {
             git2::TreeWalkResult::Skip
         });
+    }
+
+    pub fn resolve(&self, path: &Path)-> Result<(ObjectType, Object),git2::Error>{
+        let object = self.tree()?.get_path(path)?;
+        Ok((object.kind().unwrap(), object.to_object(self.repo().unwrap()).unwrap()))
     }
 }

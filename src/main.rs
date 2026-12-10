@@ -67,7 +67,6 @@ async fn index(Path(mut name): Path<Vec<String>>) -> (StatusCode, Html<String>) 
     // the first one is always git repository name, the second if any is the path on git repo Tree.
     let repo = Repo::open(name.remove(0)).unwrap();
     let tree = Tree::new(repo, name.pop());
-
     match tree {
         Ok(tree) => (StatusCode::OK, Html(tree.render().unwrap())),
         Err(e) => {
@@ -76,8 +75,9 @@ async fn index(Path(mut name): Path<Vec<String>>) -> (StatusCode, Html<String>) 
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Html(error.render().unwrap()),
             )
-        }
-    }
+        }}
+}
+fn tree(tree: &git2::Tree<'_>, p: String){
 }
 
 async fn blob(Path((id, blob)): Path<(String, String)>) -> impl IntoResponse {

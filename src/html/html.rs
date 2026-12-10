@@ -1,8 +1,9 @@
 use crate::git::repository::Repository;
 use askama::Template;
-use git2::ObjectType;
+use git2::{ErrorCode::NotFound, ObjectType};
 
 //PathPart is flawed, path should be vector of String. so that html file seprates each with /. TODO!
+#[derive(Debug)]
 struct PathPart {
     name: String,
     path: String,
@@ -163,9 +164,19 @@ pub struct Tree {
 impl Tree {
     pub fn new(repo: Repository, path: Option<String>) -> Result<Self, git2::Error> {
         let base = RepoBase::new(&repo);
+        let pp = if let Some(ref p) = path {PathPart::new(p.clone())} else { vec![]};
+        let tree = if let Some(ref p) = path {
+        let (obj_type, obj) = repo.resolve(std::path::Path::new(&p))?;
+        if !(obj_type == ObjectType::Tree) { 
+        return Err(git2::Error::from_str(&format!("Not a valid Directory {:?}",obj_type)));
+        }
+        obj.into_tree().unwrap()
+        }else {
+            repo.tree()?
+        };
         let internal_repo = repo.repo()?;
         let mut entries = Vec::<TreeEntry>::new();
-        repo.tree()?
+            tree
             .walk(git2::TreeWalkMode::PreOrder, |name, entry| {
                 let mut size = 0;
                 if entry.kind() == Some(ObjectType::Blob) {
@@ -177,19 +188,22 @@ impl Tree {
                 }
                 let mut entry = TreeEntry::from(entry);
                 entry.set_size(size);
-                entry.set_path(name.to_owned());
+                if pp.is_empty(){
+                    entry.set_path(entry.name.to_owned());
+                }else{
+                entry.set_path(format!("{}{}",pp.last().unwrap().path.to_owned(), entry.name));
+                }
                 entries.push(entry);
                 git2::TreeWalkResult::Skip
             })?;
 
+        // entries.iter().for_each(|item| {dbg!(&item.path, &item.name);});
+        //Getting Path Parts ready
+
         Ok(Self {
             base,
-            path: "".to_owned(),
-            path_parts: if let Some(p) = path {
-                PathPart::new(p)
-            } else {
-                vec![]
-            },
+            path: path.unwrap_or_default(),
+            path_parts: pp,
             parent_path: None,
             entries,
             show_blame: false,
