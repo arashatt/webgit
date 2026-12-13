@@ -20,6 +20,7 @@ mod git;
 mod html;
 use git::repository::Repository as Repo;
 use html::html::Tree;
+use html::html::Blob;
 use tower_http::normalize_path::NormalizePathLayer;
 use tower_http::services::ServeDir;
 use tower_layer::Layer;
@@ -49,10 +50,11 @@ async fn main() {
 
 fn app() -> Router {
     Router::new()
+        .route("/favicon.ico", get(async || StatusCode::NOT_FOUND))
         .route("/{reponame}", get(index))
         .route("/{reponame}/tree/{*filepath}", get(index))
         .route("/{reponame}/tree", get(index))
-        .route("/{reponame}/{*filepath}", get(blob))
+        .route("/{reponame}/blob/{*filepath}", get(blob))
         .nest_service("/static/", ServeDir::new("static"))
 }
 
@@ -80,23 +82,19 @@ async fn index(Path(mut name): Path<Vec<String>>) -> (StatusCode, Html<String>) 
 }
 fn tree(tree: &git2::Tree<'_>, p: String) {}
 
-async fn blob(Path((id, blob)): Path<(String, String)>) -> impl IntoResponse {
-    let repo = Repo::open(id).unwrap();
-    let tree = repo.tree().unwrap();
-    match tree.get_name(&blob){
-        Some(o) => {let object = o;
+async fn blob( Path(mut name): Path<Vec<String>>) -> impl IntoResponse {
 
-    let id = object.id();
-    let blob = repo.repo().unwrap().find_blob(id).unwrap();
-    dbg!(blob.content());
-    let content = String::from_utf8(blob.content().to_vec());
-    (StatusCode::OK, Html(content.unwrap()))
 
-        },
-        None => {
-            let error = html::html::Error::from(git2::Error::from_str("Not Found"));
-            (StatusCode::NOT_FOUND, Html(error.render().unwrap()))
-
+    let repo = Repo::open(name.remove(0)).unwrap();
+    let blob = Blob::new(repo, name.pop().unwrap());
+    match blob {
+        Ok(b) => (StatusCode::OK, Html(b.render().unwrap())),
+        Err(e) => {
+            let error = html::html::Error::from(e);
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Html(error.render().unwrap()),
+            )
         }
     }
 }

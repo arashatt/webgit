@@ -246,14 +246,14 @@ impl Tree {
 *  elements (see cgit.css), so the template needs no newlines inside the <pre> blocks.
 */
 
-struct HexRow{
-    offset:String,
-    hex:String,
-    ascii:String,
+struct HexRow {
+    offset: String,
+    hex: String,
+    ascii: String,
 }
 #[derive(Template)]
 #[template(path = "blob.html")]
-struct Blob {
+pub struct Blob {
     base: RepoBase,
     path: String,
     path_parts: Vec<PathPart>,
@@ -265,6 +265,40 @@ struct Blob {
     lines: Vec<String>,
     hex_rows: Vec<HexRow>,
     active: &'static str,
+}
+
+impl Blob {
+    pub fn new(repo: Repository, path: String) -> Result<Self, git2::Error> {
+        let base = RepoBase::new(&repo);
+        let pp = PathPart::new(path.clone());
+
+        let (obj_type, obj) = repo.resolve(std::path::Path::new(&path))?;
+        if !(obj_type == ObjectType::Blob) {
+            return Err(git2::Error::from_str(&format!(
+                "Not a valid Blob {:?}",
+                obj_type
+            )));
+        }
+        let obj = obj.peel_to_blob()?;
+
+      
+        Ok(Self {
+            base,
+            path,
+            path_parts: pp,
+            blob_id: obj.id().to_string(),
+            show_blame: false,
+            show_linenumbers: false,
+            binary: obj.is_binary(),
+            limit_error: "".to_owned(),
+            lines: String::from_utf8_lossy(obj.content())
+    .split_inclusive('\n')
+    .map(String::from)
+    .collect(),
+            hex_rows: vec![],
+            active: "blob",
+        })
+    }
 }
 #[derive(Template)]
 #[template(path = "error.html")]
@@ -279,7 +313,7 @@ impl From<git2::Error> for Error {
         Self {
             status: 502,
             message: format!("ERROR CLASS:{:?}", err.class()),
-            message1: format!("MESSAGE:{}",err.message()),
+            message1: format!("MESSAGE:{}", err.message()),
         }
     }
 }
