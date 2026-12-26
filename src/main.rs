@@ -17,10 +17,10 @@ use axum::{
 use serde::Deserialize;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 mod git;
-mod html;
+mod view;
+use view::Blob;
+use view::Tree;
 use git::repository::Repository as Repo;
-use html::html::Tree;
-use html::html::Blob;
 use tower_http::normalize_path::NormalizePathLayer;
 use tower_http::services::ServeDir;
 use tower_layer::Layer;
@@ -72,7 +72,7 @@ async fn index(Path(mut name): Path<Vec<String>>) -> (StatusCode, Html<String>) 
     match tree {
         Ok(tree) => (StatusCode::OK, Html(tree.render().unwrap())),
         Err(e) => {
-            let error = html::html::Error::from(e);
+            let error = view::Error::from(e);
             (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Html(error.render().unwrap()),
@@ -90,7 +90,7 @@ async fn blob( Path(mut name): Path<Vec<String>>) -> impl IntoResponse {
     match blob {
         Ok(b) => (StatusCode::OK, Html(b.render().unwrap())),
         Err(e) => {
-            let error = html::html::Error::from(e);
+            let error = view::Error::from(e);
             (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Html(error.render().unwrap()),
