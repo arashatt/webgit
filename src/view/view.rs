@@ -281,7 +281,6 @@ impl Blob {
         }
         let obj = obj.peel_to_blob()?;
 
-      
         Ok(Self {
             base,
             path,
@@ -292,9 +291,9 @@ impl Blob {
             binary: obj.is_binary(),
             limit_error: "".to_owned(),
             lines: String::from_utf8_lossy(obj.content())
-    .split_inclusive('\n')
-    .map(String::from)
-    .collect(),
+                .split_inclusive('\n')
+                .map(String::from)
+                .collect(),
             hex_rows: vec![],
             active: "blob",
         })

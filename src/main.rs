@@ -18,12 +18,12 @@ use serde::Deserialize;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 mod git;
 mod view;
-use view::Blob;
-use view::Tree;
 use git::repository::Repository as Repo;
 use tower_http::normalize_path::NormalizePathLayer;
 use tower_http::services::ServeDir;
 use tower_layer::Layer;
+use view::Blob;
+use view::Tree;
 
 #[tokio::main]
 async fn main() {
@@ -82,9 +82,7 @@ async fn index(Path(mut name): Path<Vec<String>>) -> (StatusCode, Html<String>) 
 }
 fn tree(tree: &git2::Tree<'_>, p: String) {}
 
-async fn blob( Path(mut name): Path<Vec<String>>) -> impl IntoResponse {
-
-
+async fn blob(Path(mut name): Path<Vec<String>>) -> impl IntoResponse {
     let repo = Repo::open(name.remove(0)).unwrap();
     let blob = Blob::new(repo, name.pop().unwrap());
     match blob {
