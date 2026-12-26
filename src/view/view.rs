@@ -1,6 +1,7 @@
 use crate::git::repository::Repository;
 use askama::Template;
 use git2::{ErrorCode::NotFound, ObjectType};
+use     serde::Serialize;
 
 //PathPart is flawed, path should be vector of String. so that html file seprates each with /. TODO!
 #[derive(Debug)]
